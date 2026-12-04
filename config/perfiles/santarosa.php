@@ -27,8 +27,11 @@ return [
             'logo'       => '',   // imagen del encabezado que ya trae el nombre escrito (no hay)
             'escudo'     => 'assets/img/santarosa/escudo.png',
             'escudo_pdf' => 'assets/img/santarosa/escudo-pdf.png',
-            'fondo'      => '',   // foto de la entrada (no hay: queda el color)
+            'fondo'      => 'assets/img/santarosa/fondo.jpg',   // la plaza y la iglesia (la dio la Alcaldía, 2026-12-03)
         ],
+        // 'claro': la foto de la entrada a todo color, el velo solo bajo el texto y ondas en las esquinas
+        // (igual que el inicio de sesión del sistema de predial de Santa Rosa). Sin la clave, el velo completo.
+        'entrada_estilo' => 'claro',
     ],
 
     // La conexión la pone config.local.php (db_appsettings o usuario y clave).

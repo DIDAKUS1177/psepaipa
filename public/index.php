@@ -84,8 +84,21 @@ function attrError(array $errores, string $campo): string
 Vista::abrir($vista === 'entrar' ? 'Iniciar sesión' : 'Registrarse', null, 'pagina-entrada', 'entrada');
 $ciudad = (string) config('municipio.ciudad');
 ?>
-<section class="entrada">
+<?php $entradaClara = config('municipio.entrada_estilo', '') === 'claro' && imagenMunicipio('fondo') !== ''; ?>
+<section class="entrada<?= $entradaClara ? ' entrada-clara' : '' ?>">
     <div class="entrada-foto" aria-hidden="true"></div>
+    <?php if ($entradaClara): ?>
+    <svg class="entrada-onda entrada-onda-arriba" viewBox="0 0 400 300" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <path class="onda-luz" d="M0 0C180 40 320 150 400 300V250C340 120 210 30 50 0Z"/>
+        <path class="onda-oro" d="M50 0C210 30 340 120 400 250V212C345 105 225 25 95 0Z"/>
+        <path class="onda-color" d="M95 0C225 25 345 105 400 212V0Z"/>
+    </svg>
+    <svg class="entrada-onda entrada-onda-abajo" viewBox="0 0 400 240" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <path class="onda-luz" d="M400 30C320 130 190 205 0 240H40C200 215 330 150 400 60Z"/>
+        <path class="onda-oro" d="M400 60C330 150 200 215 40 240H110C240 215 345 160 400 95Z"/>
+        <path class="onda-color" d="M400 95C345 160 240 215 110 240H400Z"/>
+    </svg>
+    <?php endif; ?>
     <div class="contenedor entrada-fila">
         <div class="entrada-texto">
             <p class="ceja">Secretaría de Hacienda · <?= e($ciudad) ?></p>

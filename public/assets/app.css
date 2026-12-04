@@ -594,3 +594,25 @@ a.boton-salir { text-decoration: none; }
 }
 .vacio-accion { margin-top: 14px; }
 .aviso-conciliar { margin: 0 0 14px; font-size: 14px; }
+
+/* Estilo "claro" de la portada (lo elige cada municipio con entrada_estilo en su perfil): la foto a todo color,
+   el velo solo bajo el texto y ondas de color en las esquinas de la derecha. En pantallas angostas el texto
+   queda encima de la foto, así que vuelve el velo completo y las ondas se ocultan. */
+.entrada-onda { display: none; }
+@media (min-width: 960px) {
+    .entrada-clara::before {
+        background: linear-gradient(90deg, rgba(var(--profundo-rgb), .97) 0%, rgba(var(--profundo-rgb), .93) 24%,
+            rgba(var(--profundo-rgb), .7) 36%, rgba(var(--profundo-rgb), .28) 47%, rgba(var(--profundo-rgb), 0) 58%);
+    }
+    /* La caja de la foto se alarga hacia la izquierda: lo principal de la foto queda entre el texto y la tarjeta. */
+    .entrada-clara .entrada-foto { inset: -2% -2% -2% -7%; background-position: center 62%; }
+    .entrada-clara .entrada-onda { display: block; position: absolute; z-index: -1; right: 0; pointer-events: none; }
+    .entrada-clara .entrada-onda-arriba { top: 0; width: clamp(260px, 30vw, 520px); height: clamp(190px, 21vw, 360px); }
+    .entrada-clara .entrada-onda-abajo { bottom: 0; width: clamp(240px, 27vw, 470px); height: clamp(140px, 15vw, 260px); }
+    .entrada-clara .onda-color { fill: var(--primario-oscuro); }
+    .entrada-clara .onda-oro { fill: var(--oro-claro); }
+    .entrada-clara .onda-luz { fill: rgba(255, 255, 255, .5); }
+    .entrada-clara .entrada-texto h1 em { color: #f6cf5a; }
+    .entrada-clara .beneficios li { background: rgba(var(--profundo-rgb), .5); border-color: rgba(255, 255, 255, .22); }
+    .entrada-clara .tarjeta-acceso { box-shadow: 0 30px 60px -28px rgba(0, 0, 0, .6), 0 0 0 1px rgba(255, 255, 255, .5); }
+}

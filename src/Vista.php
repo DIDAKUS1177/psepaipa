@@ -110,7 +110,9 @@ final class Vista
             --profundo: <?= $profundo ?>;
             --profundo-rgb: <?= self::rgb($profundo) ?>;
             --suave: <?= $suave ?>;
-            --foto-entrada: <?= $fondo !== '' ? 'url("' . e($fondo) . '")' : 'none' ?>;
+            <?php /* Con "/" delante: una url() dentro de una variable se resuelve desde la hoja que la USA
+                     (assets/app.css), y sin la barra el navegador pedía assets/assets/img/... (404). */ ?>
+            --foto-entrada: <?= $fondo !== '' ? 'url("/' . e($fondo) . '")' : 'none' ?>;
         }
     </style>
     <link rel="stylesheet" href="assets/app.css?v=<?= (int) $v ?>">
