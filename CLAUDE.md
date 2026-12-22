@@ -339,3 +339,31 @@ existe: ni botón, ni proveedor 7 en las consultas (Paipa queda igual).
 - **Sin verificar contra el Wompi real** (no hay llaves de pruebas): que la búsqueda por referencia responda
   así con la llave privada, que Wompi agregue `&id=` a un retorno que ya trae parámetros, y que tras el
   vencimiento no se pueda pagar. Antes de abrirlo a todos: un pago de punta a punta en el sandbox.
+
+## Excel, Determinación, Mandamiento de pago y Buzón (2026-12-22)
+
+Pedido de Paipa. Cada módulo existe solo si su clave está en la configuración (`config.example.php`): sin ellas los demás
+municipios quedan iguales. `verificar.php modulos` comprueba todo sin escribir.
+
+- **Excel de Mis predios** (`excel_predios`; `src/ExcelPredios.php`, `public/excel-predios.php`, `src/XlsxSimple.php` copiado del
+  back-office): baja los predios que se ven con el filtro. El valor de hoy es el cálculo oficial, unos 0,4 s por predio, así que el
+  navegador lo pide por tandas de 6 s (el servidor corta las peticiones largas) y al final descarga. Lo calculado va en la sesión y
+  se borra al descargar. Años no seguidos: se suma cada bloque. Tope de 300 cálculos; el resto dice "Por consultar" y el total lo avisa.
+  Las vigencias en acuerdo y los años sin liquidar no van en el valor: salen en Observación.
+- **Determinación y Mandamiento** (`gestion_predial`; `src/Fiscalizacion.php`, `fiscalizacion.php`, `documento.php`): Gestión Predial
+  trabaja sobre la misma base; aquí se leen `predios_pagos.estado_moroso` y `fecha_asignacion_*_moroso` con las mismas condiciones de
+  sus consultas públicas. Los archivos se abren con el enlace firmado de su propia clase (se incluye desde su carpeta, no se copia la
+  clave) y se piden al hacer clic porque vencen. El mandamiento es un Word. Si cambian allá las reglas o las rutas, se cambian aquí.
+- **Buzón** (`buzon`; `src/Buzon.php`, `buzon.php`): los mensajes salen en vivo de esas fechas, no se copian; `pse_buzon`
+  (`herramientas/instalar-buzon.php`) solo guarda leídos y correos por persona. Clave: documento + periodo + tipo + día publicado, así
+  que volver a publicar otro día es un mensaje nuevo. Sin `buzon.desde` no hay buzón.
+- **Correos** (`herramientas/avisar-buzon.php`): uno por persona al día, sin valores ni referencias; se anota "enviando" ANTES de
+  mandar para no repetir; nunca se repite si no hubo confirmación o si el servidor rechaza al destinatario. Si falla el
+  servidor (caído, clave, tope diario), la corrida para y se espera una hora, sin gastarle el intento a los demás. Con dos cuentas
+  del mismo documento vale la primera de correo válido. `verificar.php modulos` cuenta los que no terminaron bien. Exige `url_publica` (por consola no hay dominio).
+  Salen de la cuenta de ICA (`buzon.correo_ica`, `Correo::deIca`, leída sin ejecutar ni copiar la clave), solo en ese proceso; es la de
+  los códigos de firma y Gmail le pone un tope diario, por eso `correos_por_dia` = 100.
+- `Predios::ES_DEL_DOCUMENTO` / `IDS_DEL_DOCUMENTO`: la comparación de documento, en un solo sitio. Un documento de solo ceros
+  ("sin cédula") no es de nadie (`Predios::documentoValido`).
+- **Pruebas** (`pruebas/datos/`, base aparte `predial_prueba_buzon` que crea `preparar_base_buzon.php`; se enciende con
+  `var/buzon.txt`): `probar_buzon.php` (56), `probar_excel_tope.php` (6), `probar_web_buzon.py` (17), `probar_web_excel.py` (13), `medir_buzon.php`.

@@ -616,3 +616,46 @@ a.boton-salir { text-decoration: none; }
     .entrada-clara .beneficios li { background: rgba(var(--profundo-rgb), .5); border-color: rgba(255, 255, 255, .22); }
     .entrada-clara .tarjeta-acceso { box-shadow: 0 30px 60px -28px rgba(0, 0, 0, .6), 0 0 0 1px rgba(255, 255, 255, .5); }
 }
+
+/* ---------- Determinación, Mandamiento de pago, Buzón y Excel (2026-12-21) ---------- */
+.menu-numero { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #b3261e; color: #fff; font-size: 11.5px; font-weight: 700; }
+.filtro-documentos { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-bottom: 16px; }
+.campo-linea { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(--tenue); }
+.campo-linea-ancho { flex: 1 1 260px; }
+.campo-linea select, .campo-linea input { width: 100%; min-height: 42px; padding: 0 12px; border: 1px solid var(--linea-fuerte); border-radius: 10px; background: #fff; color: var(--tinta); font: 400 15px var(--sans); }
+.tabla-documentos { min-width: 820px; }
+.pagina > .tarjeta { min-width: 0; } /* la tabla se desliza dentro de su caja, no ensancha la página */
+.celda-predio small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--tenue); white-space: normal; }
+.doc-celda { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.doc-enlace { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--primario-oscuro); text-underline-offset: 3px; }
+.doc-enlace svg { flex: none; width: 16px; height: 16px; }
+.paginas { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px; margin-top: 18px; font-size: 14px; color: var(--tenue); }
+.boton.apagado { opacity: .45; pointer-events: none; }
+.mensajes { list-style: none; margin: 0; padding: 0; border: 1px solid var(--linea); border-radius: 12px; overflow: hidden; }
+.mensaje { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 14px 16px; border-bottom: 1px solid var(--linea); background: #fff; }
+.mensaje:last-child { border-bottom: 0; }
+.mensaje-nuevo { background: rgba(var(--primario-rgb), .07); }
+.mensaje-icono { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--suave); color: var(--primario-oscuro); }
+.mensaje-icono svg { width: 20px; height: 20px; }
+.mensaje-texto p { margin: 0; }
+.mensaje-titulo { font-weight: 500; }
+.mensaje-nuevo .mensaje-titulo { font-weight: 700; }
+.mensaje-detalle { margin-top: 2px; font-size: 13.5px; color: var(--tenue); overflow-wrap: anywhere; }
+.mensaje-acciones { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font-size: 14px; }
+.descarga-excel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 16px; }
+.descarga-estado { font-size: 14px; color: var(--tenue); }
+@media (max-width: 1100px) {
+    /* Con siete opciones no caben en una línea: que pasen a la segunda, no que se escondan. */
+    .menu-larga { flex-wrap: wrap; }
+}
+@media (max-width: 700px) {
+    .tabla-documentos { min-width: 0; }
+    .tabla-documentos .celda-predio { grid-column: 1 / -1; }
+    .tabla.tabla-documentos tbody th { padding: 0; }
+    .tabla-documentos tbody tr { align-items: start; }
+    .mensaje { grid-template-columns: 40px minmax(0, 1fr); }
+    .mensaje-acciones { grid-column: 2; flex-flow: row wrap; gap: 6px 16px; }
+}
+@media (max-width: 480px) {
+    .menu-fila.menu-larga { flex-wrap: wrap; justify-content: flex-start; }
+}

@@ -152,11 +152,19 @@ final class Vista
         </div>
     </div>
     <nav class="menu" aria-label="Menú principal">
-        <div class="contenedor menu-fila">
+        <?php $modulos = $u && Fiscalizacion::activo(); ?>
+        <div class="contenedor menu-fila<?= $modulos ? ' menu-larga' : '' ?>">
             <?php if (config('municipio.portal')): ?><a href="<?= e(config('municipio.portal')) ?>"><?= self::icono('casa') ?><span class="texto-largo">Portal Tributario</span><span class="texto-corto">Portal</span></a><?php endif; ?>
             <?php if ($u): ?>
                 <a href="inicio.php" class="<?= $seccion === 'predios' ? 'activo' : '' ?>" <?= $seccion === 'predios' ? 'aria-current="page"' : '' ?>><?= self::icono('predio') ?>Mis predios</a>
                 <a href="inicio.php?vista=otros" class="<?= $seccion === 'otro' ? 'activo' : '' ?>" <?= $seccion === 'otro' ? 'aria-current="page"' : '' ?>><?= self::icono('buscar') ?><span class="texto-largo">Otros predios</span><span class="texto-corto">Otros</span></a>
+                <?php if ($modulos): // Documentos de Gestión Predial (solo donde existe). ?>
+                <a href="fiscalizacion.php?ver=determinacion" class="<?= $seccion === 'determinacion' ? 'activo' : '' ?>" <?= $seccion === 'determinacion' ? 'aria-current="page"' : '' ?>><?= self::icono('documento') ?>Determinación</a>
+                <a href="fiscalizacion.php?ver=mandamiento" class="<?= $seccion === 'mandamiento' ? 'activo' : '' ?>" <?= $seccion === 'mandamiento' ? 'aria-current="page"' : '' ?>><?= self::icono('alerta') ?><span class="texto-largo">Mandamiento de pago</span><span class="texto-corto">Mandamiento</span></a>
+                <?php endif; ?>
+                <?php if ($modulos && Buzon::activo()): $sinLeer = Buzon::sinLeer((string) $u['documento']); ?>
+                <a href="buzon.php" class="<?= $seccion === 'buzon' ? 'activo' : '' ?>" <?= $seccion === 'buzon' ? 'aria-current="page"' : '' ?>><?= self::icono('correo') ?>Buzón<?php if ($sinLeer > 0): ?> <span class="menu-numero"><?= $sinLeer > 99 ? '99+' : $sinLeer ?><span class="oculto"> sin leer</span></span><?php endif; ?></a>
+                <?php endif; ?>
             <?php else: ?>
                 <a href="./" class="<?= $seccion === 'entrada' ? 'activo' : '' ?>"><?= self::icono('predio') ?>Impuesto predial</a>
             <?php endif; ?>
@@ -183,6 +191,21 @@ final class Vista
     </div>
 <?php endif;
         $GLOBALS['__vj'] = $vj;
+    }
+
+    /** "Anterior / Página 2 de 7 / Siguiente"; nada si cabe en una sola. $url: la de esta lista, sin la página. */
+    public static function paginas(int $pagina, int $total, int $porPagina, string $url): void
+    {
+        $paginas = (int) ceil($total / $porPagina);
+        if ($paginas < 2) {
+            return;
+        }
+        $une = strpos($url, '?') === false ? '?' : '&';
+        $enlace = fn(int $n, string $texto): string => $n >= 1 && $n <= $paginas
+            ? '<a class="boton boton-contorno boton-chico" href="' . e($url . $une . 'p=' . $n) . '">' . $texto . '</a>'
+            : '<span class="boton boton-contorno boton-chico apagado" aria-hidden="true">' . $texto . '</span>';
+        echo '<nav class="paginas" aria-label="Páginas">' . $enlace($pagina - 1, 'Anterior')
+            . '<span>Página ' . $pagina . ' de ' . $paginas . '</span>' . $enlace($pagina + 1, 'Siguiente') . '</nav>';
     }
 
     public static function cerrar(): void

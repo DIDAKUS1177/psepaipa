@@ -56,6 +56,9 @@ require_once __DIR__ . '/UnoCeroUno.php';
 require_once __DIR__ . '/Wompi.php';
 require_once __DIR__ . '/PagoLinea.php';
 require_once __DIR__ . '/PazYSalvo.php';
+require_once __DIR__ . '/Fiscalizacion.php';
+require_once __DIR__ . '/Buzon.php';
+require_once __DIR__ . '/ExcelPredios.php';
 require_once __DIR__ . '/Vista.php';
 
 $esHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')

@@ -32,6 +32,24 @@ final class Predios
                             AND pp.ultimo_anio BETWEEN ap.anio_inicial_acuerdo AND ap.anio_final_acuerdo))';
     const SIN_ACUERDO = 'NOT ' . self::EN_ACUERDO;
 
+    /**
+     * El propietario `pr` es el del documento (dos parámetros: el mismo documento normalizado). Se compara
+     * sin puntos ni guiones y, si en la base trae dígito de verificación, también sin él.
+     */
+    const ES_DEL_DOCUMENTO = "(REPLACE(REPLACE(REPLACE(pr.identificacion, '.', ''), '-', ''), ' ', '') = ?
+                     OR (CHARINDEX('-', pr.identificacion) > 1
+                         AND REPLACE(REPLACE(LEFT(pr.identificacion, CHARINDEX('-', pr.identificacion) - 1), '.', ''), ' ', '') = ?))";
+
+    /** Ids de los predios de un documento, para un IN (...) (dos parámetros, los de ES_DEL_DOCUMENTO). */
+    const IDS_DEL_DOCUMENTO = 'SELECT prp.id_predio FROM predios_propietarios prp JOIN propietarios pr ON pr.id = prp.id_propietario WHERE ' . self::ES_DEL_DOCUMENTO;
+
+    /** Documento normalizado, o '' si es solo ceros: así se guarda "sin cédula" y no es de nadie. */
+    public static function documentoValido(string $documento): string
+    {
+        $doc = Cuentas::normalizarDocumento($documento);
+        return ltrim($doc, '0') === '' ? '' : $doc;
+    }
+
     /** Referencia catastral como se guarda: solo dígitos. */
     public static function normalizarReferencia(string $ref): string
     {
@@ -46,13 +64,13 @@ final class Predios
      */
     public static function delDocumento(string $documento): array
     {
-        $doc = Cuentas::normalizarDocumento($documento);
+        $doc = self::documentoValido($documento);
         if ($doc === '') {
             return [];
         }
         return Db::filas(
             "SELECT p.id, p.codigo_predio, p.codigo_predio_anterior, p.direccion, p.avaluo, p.ultimo_anio_pago,
-                    z.descripcion AS zona, MIN(prp.jerarquia) AS jerarquia,
+                    z.descripcion AS zona, MIN(prp.jerarquia) AS jerarquia, dm.matricula,
                     d.vigencias_debe, d.total_debe, d.debe_desde
                FROM propietarios pr
                JOIN predios_propietarios prp ON prp.id_propietario = pr.id
@@ -60,11 +78,10 @@ final class Predios
                LEFT JOIN zonas z ON z.id = p.id_zona
                OUTER APPLY (SELECT COUNT(*) AS vigencias_debe, SUM(pp.total_calculo) AS total_debe, MIN(pp.ultimo_anio) AS debe_desde
                               FROM predios_pagos pp WHERE pp.id_predio = p.id AND " . self::SE_DEBE . ") d
+               OUTER APPLY (SELECT TOP 1 LTRIM(RTRIM(x.matricula_inmobiliaria)) AS matricula FROM predios_datos x WHERE x.id_predio = p.id ORDER BY x.id DESC) dm
               WHERE p.estado = 1
-                AND (REPLACE(REPLACE(REPLACE(pr.identificacion, '.', ''), '-', ''), ' ', '') = ?
-                     OR (CHARINDEX('-', pr.identificacion) > 1
-                         AND REPLACE(REPLACE(LEFT(pr.identificacion, CHARINDEX('-', pr.identificacion) - 1), '.', ''), ' ', '') = ?))
-              GROUP BY p.id, p.codigo_predio, p.codigo_predio_anterior, p.direccion, p.avaluo, p.ultimo_anio_pago, z.descripcion,
+                AND " . self::ES_DEL_DOCUMENTO . "
+              GROUP BY p.id, p.codigo_predio, p.codigo_predio_anterior, p.direccion, p.avaluo, p.ultimo_anio_pago, z.descripcion, dm.matricula,
                        d.vigencias_debe, d.total_debe, d.debe_desde
               ORDER BY p.codigo_predio",
             [$doc, $doc]
@@ -127,16 +144,14 @@ final class Predios
     /** ¿El documento es propietario (principal o no) del predio? */
     public static function esPropietario(int $id, string $documento): bool
     {
-        $doc = Cuentas::normalizarDocumento($documento);
+        $doc = self::documentoValido($documento);
         if ($doc === '') {
             return false;
         }
         return (int) Db::valor(
             "SELECT COUNT(*) FROM predios_propietarios prp JOIN propietarios pr ON pr.id = prp.id_propietario
               WHERE prp.id_predio = ?
-                AND (REPLACE(REPLACE(REPLACE(pr.identificacion, '.', ''), '-', ''), ' ', '') = ?
-                     OR (CHARINDEX('-', pr.identificacion) > 1
-                         AND REPLACE(REPLACE(LEFT(pr.identificacion, CHARINDEX('-', pr.identificacion) - 1), '.', ''), ' ', '') = ?))",
+                AND " . self::ES_DEL_DOCUMENTO,
             [$id, $doc, $doc]
         ) > 0;
     }

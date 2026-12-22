@@ -56,7 +56,7 @@ function tarjetaPredio(array $p, bool $ajeno): void
 {
     $debe = (int) $p['vigencias_debe'];
     ?>
-    <li class="predio-tarjeta <?= $debe > 0 ? 'con-deuda' : 'al-dia' ?>" data-texto="<?= e(mb_strtolower($p['codigo_predio'] . ' ' . $p['codigo_predio_anterior'] . ' ' . $p['direccion'], 'UTF-8')) ?>">
+    <li class="predio-tarjeta <?= $debe > 0 ? 'con-deuda' : 'al-dia' ?>" data-texto="<?= e(mb_strtolower($p['codigo_predio'] . ' ' . $p['codigo_predio_anterior'] . ' ' . $p['direccion'] . ' ' . ($p['matricula'] ?? ''), 'UTF-8')) ?>" data-id="<?= (int) $p['id'] ?>">
         <a href="predio.php?id=<?= (int) $p['id'] ?>">
             <div class="fp-estado">
                 <span class="chip <?= $debe > 0 ? 'chip-pendiente' : 'chip-ok' ?>"><?= $debe > 0 ? 'Por pagar' : 'Al día' ?></span>
@@ -142,11 +142,20 @@ Vista::abrir($vista === 'otros' ? 'Otros predios' : 'Mis predios', ['titulo' => 
                     </div>
                     <label class="filtro-texto">
                         <?= Vista::icono('buscar') ?>
-                        <span class="oculto">Filtrar por referencia o dirección</span>
-                        <input type="search" placeholder="Filtrar por referencia o dirección" data-filtro-texto autocomplete="off">
+                        <span class="oculto">Filtrar por referencia, matrícula o dirección</span>
+                        <input type="search" placeholder="Referencia, matrícula o dirección" data-filtro-texto autocomplete="off">
                     </label>
                 </div>
                 <p class="filtro-vacio" data-filtro-vacio hidden>Ningún predio coincide con el filtro.</p>
+                <?php endif; ?>
+                <?php if (ExcelPredios::activo()): ?>
+                <form method="post" action="excel-predios.php" class="descarga-excel" data-form-excel>
+                    <input type="hidden" name="csrf" value="<?= e(tokenCsrf()) ?>">
+                    <input type="hidden" name="accion" value="descargar">
+                    <input type="hidden" name="ids" value="">
+                    <button type="submit" class="boton boton-contorno boton-chico"><?= Vista::icono('documento') ?>Descargar en Excel</button>
+                    <span class="descarga-estado" data-excel-estado role="status"></span>
+                </form>
                 <?php endif; ?>
                 <ul class="predios">
                     <?php foreach ($mios as $p) { tarjetaPredio($p, false); } ?>

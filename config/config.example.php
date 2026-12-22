@@ -143,6 +143,36 @@ return [
         'url_validacion' => '',   // vacío = validar.php de este portal (+ token)
     ],
 
+    // Descargar "Mis predios" en Excel, con matrícula. 'valor' => false quita la columna del valor
+    // de hoy (es el cálculo oficial: cerca de medio segundo por predio). Sin la clave no hay botón.
+    // 'excel_predios' => ['activo' => true, 'valor' => true],
+
+    // Módulos Determinación y Mandamiento de pago: documentos de Gestión Predial, que trabaja sobre
+    // la misma base. 'carpeta' es la de ese sistema en este servidor: de ahí se usa su clase de
+    // enlaces firmados (no se copia ninguna clave) y se mira si el archivo existe. Sin la clave los
+    // módulos no existen. "verificar.php modulos" dice si todo está en su sitio.
+    // 'gestion_predial' => [
+    //     'activo'  => true,
+    //     'carpeta' => dirname(__DIR__) . '/<sitio de Gestión Predial>/gestionMorosos',
+    //     'url'     => 'https://<sitio de Gestión Predial>/gestionMorosos/business/documentoPublico.php',
+    // ],
+
+    // Buzón del ciudadano (necesita 'gestion_predial' y la tabla de herramientas/instalar-buzon.php).
+    // Solo cuentan las publicaciones desde 'desde'; sin esa fecha no hay buzón. El aviso por correo lo
+    // manda la tarea herramientas/avisar-buzon.php (cada 15 minutos) y necesita 'url_publica'.
+    // 'correo': 'no' | 'prueba' (solo los documentos de 'correo_prueba') | 'todos'. 'correo_ica': ruta del
+    // microservicios/firmas/config.php de Industria y Comercio, para mandar desde su cuenta sin copiar la
+    // clave; vacío = el correo del portal. Esa cuenta también manda los códigos de firma y Gmail le pone un
+    // tope diario (unos 500): por eso 'correos_por_dia' va bajo.
+    // 'buzon' => [
+    //     'desde'               => '',      // AAAA-MM-DD
+    //     'correo'              => 'no',
+    //     'correo_prueba'       => [],
+    //     'correo_ica'          => '',
+    //     'correos_por_corrida' => 30,
+    //     'correos_por_dia'     => 100,
+    // ],
+
     // Zona horaria de las fechas que ve el contribuyente.
     'zona_horaria' => 'America/Bogota',
 

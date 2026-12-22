@@ -146,6 +146,54 @@
         texto.addEventListener('input', aplicar);
     }
 
+    // ---------- Descargar en Excel: los predios que se ven; el valor se calcula por tandas ----------
+    var formExcel = $('[data-form-excel]');
+    if (formExcel) {
+        var botonExcel = $('button', formExcel);
+        var estadoExcel = $('[data-excel-estado]', formExcel);
+        var terminarExcel = function (texto) {
+            botonExcel.disabled = false;
+            estadoExcel.textContent = texto;
+        };
+        formExcel.addEventListener('submit', function (ev) {
+            if (!window.fetch || !window.URLSearchParams) { return; }
+            ev.preventDefault();
+            if (botonExcel.disabled) { return; }
+            var tarjetasExcel = $$('.predio-tarjeta[data-id]');
+            var visibles = tarjetasExcel.filter(function (t) { return !t.hidden; });
+            if (!visibles.length) { terminarExcel('No hay predios para descargar con ese filtro.'); return; }
+            formExcel.elements.ids.value = visibles.length === tarjetasExcel.length ? '' : visibles.map(function (t) { return t.getAttribute('data-id'); }).join(',');
+            botonExcel.disabled = true;
+            estadoExcel.textContent = 'Preparando el archivo…';
+            var antes = -1;
+            var tanda = function (nuevo) {
+                var datos = new URLSearchParams();
+                datos.set('csrf', formExcel.elements.csrf.value);
+                datos.set('ids', formExcel.elements.ids.value);
+                datos.set('accion', 'calcular');
+                if (nuevo) { datos.set('nuevo', '1'); }
+                fetch(formExcel.action, { method: 'POST', body: datos, credentials: 'same-origin' })
+                    .then(function (r) {
+                        if (r.redirected) { window.location.href = './'; throw new Error('sesión'); }
+                        return r.json();
+                    })
+                    .then(function (r) {
+                        if (!r.ok) { terminarExcel(r.mensaje || 'No pudimos preparar el archivo.'); return; }
+                        if (r.hechos < r.total && r.hechos > antes) {
+                            antes = r.hechos;
+                            estadoExcel.textContent = 'Calculando el valor de hoy: ' + r.hechos + ' de ' + r.total + ' predios…';
+                            tanda(false);
+                            return;
+                        }
+                        formExcel.submit();
+                        terminarExcel('Listo: el archivo se está descargando.');
+                    })
+                    .catch(function () { terminarExcel('No pudimos preparar el archivo. Recarga la página e intenta de nuevo.'); });
+            };
+            tanda(true);
+        });
+    }
+
     // ---------- Paz y salvo (se abre en una pestaña nueva) ----------
     var formPaz = $('[data-form-paz]');
     if (formPaz) {

@@ -78,6 +78,52 @@ if (($argv[1] ?? '') === 'pago') {
     exit($ok === $n ? 0 : 1);
 }
 
+// "verificar.php modulos": Excel, documentos de Gestión Predial y buzón. No escribe nada ni manda correos.
+if (($argv[1] ?? '') === 'modulos') {
+    paso('Excel de predios', true, ExcelPredios::activo() ? 'activo' . (ExcelPredios::conValor() ? ', con el valor de hoy' : ', sin valores') : 'apagado');
+    if (!Fiscalizacion::activo()) {
+        paso('Gestión Predial', true, 'apagado en este municipio');
+        exit($ok === $n ? 0 : 1);
+    }
+    $falta = Fiscalizacion::problema();
+    paso('Gestión Predial: enlaces firmados', $falta === null, $falta ?? 'bien');
+    $columnas = (int) Db::valor("SELECT COUNT(*) FROM sys.columns WHERE object_id = OBJECT_ID('predios_pagos') AND name IN ('estado_moroso',
+        'fecha_asignacion_publicacion_moroso', 'fecha_asignacion_constancia_moroso', 'fecha_asignacion_mandamiento_moroso')");
+    paso('Gestión Predial: columnas de las etapas en predios_pagos', $columnas === 4, $columnas . ' de 4');
+    if ($columnas === 4) {
+        foreach (['Determinaciones' => ['f', Fiscalizacion::DETERMINACION], 'Mandamientos' => ['m', Fiscalizacion::MANDAMIENTO]] as $que => [$letra, $cond]) {
+            $f = Db::fila('SELECT TOP 1 pp.id, pp.id_predio, pp.factura_pago AS factura, p.codigo_predio, pro.identificacion
+                             FROM predios_pagos pp JOIN predios p ON p.id = pp.id_predio AND p.estado = 1 ' . Fiscalizacion::PRINCIPAL . " WHERE $cond ORDER BY pp.id DESC");
+            $existe = $f ? Fiscalizacion::existe($f, $letra) : null;
+            paso($que . ' en el sistema', true, number_format((int) Db::valor("SELECT COUNT(*) FROM predios_pagos pp WHERE $cond"), 0, ',', '.')
+                . ($f ? '; archivo del más nuevo: ' . ($existe === null ? 'no se puede ver la carpeta' : ($existe ? 'está' : 'no está')) : ''));
+            if ($f && $falta === null) {
+                try {
+                    paso($que . ': se firma el enlace', strpos(Fiscalizacion::enlace((int) $f['id'], $letra), '?t=') !== false);
+                } catch (Throwable $t) {
+                    paso($que . ': se firma el enlace', false, $t->getMessage());
+                }
+            }
+        }
+    }
+    paso('Buzón', true, Buzon::activo() ? 'activo, publicaciones desde ' . Buzon::desde() : 'apagado o sin fecha de inicio');
+    if (Buzon::activo()) {
+        paso('Buzón: tabla pse_buzon', Buzon::instalado(), Buzon::instalado() ? 'está' : 'falta (instalar-buzon.php --aplicar)');
+        $faltaCorreo = Buzon::prepararCorreo();
+        paso('Buzón: cuenta de correo' . (config('buzon.correo_ica') ? ' (la de Industria y Comercio)' : ''), $faltaCorreo === null, $faltaCorreo ?? 'configurada');
+        // Se conecta y se autentica SIN mandar nada.
+        $falloCorreo = $faltaCorreo === null ? Correo::probar() : 'sin probar';
+        paso('Buzón: conexión y autenticación con el servidor de correo', $falloCorreo === null, $falloCorreo ?? 'bien');
+        paso('Buzón: correos', true, 'modo ' . Buzon::modoCorreo() . ', ' . Correo::resumen() . ', dirección ' . ((string) config('url_publica', '') ?: 'sin url_publica (no se envían)'));
+        if (Buzon::instalado()) {
+            $revisar = Buzon::porRevisar();
+            paso('Buzón: avisos que no terminaron bien', true, $revisar ? http_build_query($revisar, '', ', ') : 'ninguno');
+        }
+    }
+    echo PHP_EOL . "$ok de $n" . PHP_EOL;
+    exit($ok === $n ? 0 : 1);
+}
+
 echo 'PHP ' . PHP_VERSION . PHP_EOL;
 paso('Extensión pdo_sqlsrv', extension_loaded('pdo_sqlsrv'));
 $fuente = config('db_appsettings') ? 'appsettings.json de la API anterior' : 'config.local.php';

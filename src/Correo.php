@@ -25,6 +25,11 @@ final class CorreoIncierto extends RuntimeException
 {
 }
 
+/** El servidor funciona, pero no acepta a ese destinatario: no vale la pena volver a intentarlo. */
+final class CorreoRechazado extends RuntimeException
+{
+}
+
 final class Correo
 {
     /** Segundos que puede tardar todo el envío (conexión, cifrado, autenticación y mensaje). */
@@ -60,6 +65,45 @@ final class Correo
             'nombre'    => (string) ($c['nombre'] ?? ('Alcaldía de ' . config('municipio.ciudad', ''))),
             'seguridad' => $c['seguridad'],
         ];
+    }
+
+    /**
+     * La cuenta de correo de Industria y Comercio (microservicios/firmas/config.php, la de los códigos
+     * de firma), leída SIN ejecutar ese archivo ni copiar la clave. null si no está o si algún dato no
+     * es un texto fijo.
+     */
+    public static function deIca(string $ruta): ?array
+    {
+        $php = is_file($ruta) ? (string) @file_get_contents($ruta) : '';
+        $v = [];
+        $clave = null;
+        $espera = false;
+        // Por tokens: así un dato comentado no cuenta y las comillas escapadas se leen bien.
+        foreach ($php === '' ? [] : token_get_all($php) as $t) {
+            if (is_array($t) && in_array($t[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) {
+                continue;
+            }
+            if ($espera) {
+                $espera = false;
+                if (is_array($t) && in_array($t[0], [T_CONSTANT_ENCAPSED_STRING, T_LNUMBER], true)) {
+                    $v[$clave] = $t[0] === T_LNUMBER ? $t[1] : stripslashes(substr($t[1], 1, -1));
+                }
+                $clave = null;
+            } elseif (is_array($t) && $t[0] === T_CONSTANT_ENCAPSED_STRING) {
+                $clave = substr($t[1], 1, -1);
+            } elseif (is_array($t) && $t[0] === T_DOUBLE_ARROW && $clave !== null) {
+                $espera = true;
+            } else {
+                $clave = null;
+            }
+        }
+        foreach (['smtp_host', 'smtp_user', 'smtp_password'] as $k) {
+            if (trim($v[$k] ?? '') === '') {
+                return null;
+            }
+        }
+        return ['host' => trim($v['smtp_host']), 'puerto' => (int) ($v['smtp_port'] ?? 587) ?: 587,
+                'usuario' => trim($v['smtp_user']), 'clave' => $v['smtp_password'], 'remitente' => trim($v['smtp_user'])];
     }
 
     public static function disponible(): bool
@@ -124,13 +168,21 @@ final class Correo
             throw new RuntimeException('correo sin configurar');
         }
         if (!filter_var($para, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n]/', $para . $nombre)) {
-            throw new RuntimeException('destinatario no válido');
+            throw new CorreoRechazado('destinatario no válido');
         }
         self::$vence = microtime(true) + self::PLAZO;
         $f = self::conectar($c);
         try {
             self::decir($f, 'MAIL FROM:<' . $c['remitente'] . '>', [250]);
-            self::decir($f, 'RCPT TO:<' . $para . '>', [250, 251]);
+            try {
+                self::decir($f, 'RCPT TO:<' . $para . '>', [250, 251]);
+            } catch (RuntimeException $e) {
+                // 5.4.x y 5.7.x no son de la persona: tope diario de la cuenta o reglas del servidor.
+                if ($e->getCode() >= 500 && !preg_match('/ 5\.[47]\./', $e->getMessage())) {
+                    throw new CorreoRechazado($e->getMessage(), $e->getCode());
+                }
+                throw $e;
+            }
             self::decir($f, 'DATA', [354]);
             $cabeceras = [
                 'Date: ' . date('r'),
@@ -224,7 +276,8 @@ final class Correo
         }
         $codigo = (int) substr($ultima, 0, 3);
         if (!in_array($codigo, $esperados, true)) {
-            throw new RuntimeException('el servidor de correo respondió ' . ($codigo ?: 'algo inesperado'));
+            $detalle = preg_match('/^\d{3} (\d\.\d+\.\d+)/', $ultima, $m) ? ' ' . $m[1] : '';
+            throw new RuntimeException('el servidor de correo respondió ' . ($codigo ? $codigo . $detalle : 'algo inesperado'), $codigo);
         }
     }
 }
