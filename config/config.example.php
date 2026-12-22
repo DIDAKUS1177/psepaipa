@@ -147,10 +147,10 @@ return [
     // de hoy (es el cálculo oficial: cerca de medio segundo por predio). Sin la clave no hay botón.
     // 'excel_predios' => ['activo' => true, 'valor' => true],
 
-    // Módulos Determinación y Mandamiento de pago: documentos de Gestión Predial, que trabaja sobre
+    // Determinación y Mandamiento de pago (dentro de cada predio): documentos de Gestión Predial, que trabaja sobre
     // la misma base. 'carpeta' es la de ese sistema en este servidor: de ahí se usa su clase de
-    // enlaces firmados (no se copia ninguna clave) y se mira si el archivo existe. Sin la clave los
-    // módulos no existen. "verificar.php modulos" dice si todo está en su sitio.
+    // enlaces firmados (no se copia ninguna clave) y se mira si el archivo existe. Sin esto
+    // la pestaña no sale. "verificar.php modulos" dice si todo está en su sitio.
     // 'gestion_predial' => [
     //     'activo'  => true,
     //     'carpeta' => dirname(__DIR__) . '/<sitio de Gestión Predial>/gestionMorosos',

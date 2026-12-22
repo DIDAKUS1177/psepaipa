@@ -52,6 +52,22 @@ try {
 } catch (Throwable $t) {
     error_log('[psepaipa] recibos emitidos: ' . $t->getMessage());
 }
+// Los documentos de ESTE predio, solo para quien es su propietario: una pestaña para la determinación y otra para el
+// mandamiento de pago (Secretaría de Hacienda, 2026-12-22).
+$documentos = $propio && Fiscalizacion::activo() ? [
+    'determinacion' => ['icono' => 'documento', 'titulo' => 'Determinación', 'vacio' => 'Este predio no tiene determinaciones publicadas.',
+        'abrir' => ['f' => 'Factura', 'p' => 'Publicación']],
+    'mandamiento' => ['icono' => 'alerta', 'titulo' => 'Mandamiento de pago', 'vacio' => 'Este predio no tiene mandamientos de pago publicados.',
+        'abrir' => ['m' => 'Mandamiento (Word)', 'c' => 'Certificado de publicación']],
+] : [];
+foreach ($documentos as $clave => $d) {
+    try {
+        $documentos[$clave]['filas'] = Fiscalizacion::listar((string) $u['documento'], $clave, $id);
+    } catch (Throwable $t) {
+        $documentos[$clave]['filas'] = null; // se dice que no cargó, no que no hay
+        error_log('[psepaipa] documentos del predio, ' . $clave . ': ' . $t->getMessage());
+    }
+}
 
 $pagoEnLinea = AvalPay::disponiblePara($u);
 $tramite = null;
@@ -293,6 +309,8 @@ Vista::abrir('Predio ' . $p['codigo_predio'], ['titulo' => 'Impuesto Predial Uni
             <button role="tab" aria-selected="true" aria-controls="p-estado" id="b-estado"><?= Vista::icono('lista') ?>Estado de cuenta</button>
             <button role="tab" aria-selected="false" aria-controls="p-recibos" id="b-recibos" tabindex="-1"><?= Vista::icono('documento') ?>Recibos emitidos<?= $recibos ? ' <span class="contador">' . count($recibos) . '</span>' : '' ?></button>
             <button role="tab" aria-selected="false" aria-controls="p-historico" id="b-historico" tabindex="-1"><?= Vista::icono('reloj') ?>Histórico de pagos</button>
+            <?php foreach ($documentos as $clave => $d): ?><button role="tab" aria-selected="false" aria-controls="p-<?= $clave ?>" id="b-<?= $clave ?>" tabindex="-1"><?= Vista::icono($d['icono']) ?><?= $d['titulo'] ?><?= $d['filas'] ? ' <span class="contador">' . count($d['filas']) . '</span>' : '' ?></button><?php endforeach; ?>
+
         </div>
 
         <div role="tabpanel" id="p-estado" aria-labelledby="b-estado" tabindex="0">
@@ -425,6 +443,32 @@ Vista::abrir('Predio ' . $p['codigo_predio'], ['titulo' => 'Impuesto Predial Uni
                 </div>
             <?php endif; ?>
         </div>
+
+        <?php foreach ($documentos as $clave => $d): ?>
+        <div role="tabpanel" id="p-<?= $clave ?>" aria-labelledby="b-<?= $clave ?>" tabindex="0" hidden>
+            <?php if ($d['filas'] === null): ?>
+                <div class="vacio vacio-chico"><?= Vista::icono('info') ?><h3>No pudimos cargar estos documentos</h3><p>Intenta de nuevo en unos minutos.</p></div>
+            <?php elseif (!$d['filas']): ?>
+                <div class="vacio vacio-chico"><?= Vista::icono('chequeo') ?><h3>Sin documentos publicados</h3><p><?= $d['vacio'] ?></p></div>
+            <?php else: ?>
+                <div class="tabla-caja">
+                    <table class="tabla tabla-compacta tabla-responsiva tabla-documentos">
+                        <thead><tr><th scope="col">Vigencia</th><th scope="col">No. factura</th><th scope="col">Fecha</th><?php foreach ($d['abrir'] as $nombreDoc): ?><th scope="col"><?= $nombreDoc ?></th><?php endforeach; ?></tr></thead>
+                        <tbody>
+                            <?php foreach ($d['filas'] as $f): ?>
+                            <tr>
+                                <th scope="row" class="vigencia" data-label="Vigencia"><?= (int) $f['anio'] ?></th>
+                                <td class="mono" data-label="No. factura"><?= e(trim((string) $f['factura']) ?: '—') ?></td>
+                                <td data-label="Fecha"><?= e(fechaCorta($f['fecha'])) ?></td>
+                                <?php foreach ($d['abrir'] as $letra => $nombreDoc): ?><td data-label="<?= $nombreDoc ?>"><a class="doc-enlace" href="documento.php?i=<?= (int) $f['id'] ?>&amp;t=<?= $letra ?>" target="_blank" rel="noopener"><?= Vista::icono('documento') ?><?= $letra === 'm' ? 'Descargar' : 'Abrir' ?><span class="oculto"> <?= $nombreDoc ?></span></a></td><?php endforeach; ?>
+                            </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
+        </div>
+        <?php endforeach; ?>
     </section>
 </div>
 <?php

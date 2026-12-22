@@ -152,17 +152,13 @@ final class Vista
         </div>
     </div>
     <nav class="menu" aria-label="Menú principal">
-        <?php $modulos = $u && Fiscalizacion::activo(); ?>
-        <div class="contenedor menu-fila<?= $modulos ? ' menu-larga' : '' ?>">
+        <?php $buzon = $u && Buzon::activo(); // La determinación y el mandamiento van dentro de cada predio, no aquí. ?>
+        <div class="contenedor menu-fila<?= $buzon ? ' menu-larga' : '' ?>">
             <?php if (config('municipio.portal')): ?><a href="<?= e(config('municipio.portal')) ?>"><?= self::icono('casa') ?><span class="texto-largo">Portal Tributario</span><span class="texto-corto">Portal</span></a><?php endif; ?>
             <?php if ($u): ?>
                 <a href="inicio.php" class="<?= $seccion === 'predios' ? 'activo' : '' ?>" <?= $seccion === 'predios' ? 'aria-current="page"' : '' ?>><?= self::icono('predio') ?>Mis predios</a>
                 <a href="inicio.php?vista=otros" class="<?= $seccion === 'otro' ? 'activo' : '' ?>" <?= $seccion === 'otro' ? 'aria-current="page"' : '' ?>><?= self::icono('buscar') ?><span class="texto-largo">Otros predios</span><span class="texto-corto">Otros</span></a>
-                <?php if ($modulos): // Documentos de Gestión Predial (solo donde existe). ?>
-                <a href="fiscalizacion.php?ver=determinacion" class="<?= $seccion === 'determinacion' ? 'activo' : '' ?>" <?= $seccion === 'determinacion' ? 'aria-current="page"' : '' ?>><?= self::icono('documento') ?>Determinación</a>
-                <a href="fiscalizacion.php?ver=mandamiento" class="<?= $seccion === 'mandamiento' ? 'activo' : '' ?>" <?= $seccion === 'mandamiento' ? 'aria-current="page"' : '' ?>><?= self::icono('alerta') ?><span class="texto-largo">Mandamiento de pago</span><span class="texto-corto">Mandamiento</span></a>
-                <?php endif; ?>
-                <?php if ($modulos && Buzon::activo()): $sinLeer = Buzon::sinLeer((string) $u['documento']); ?>
+                <?php if ($buzon): $sinLeer = Buzon::sinLeer((string) $u['documento']); ?>
                 <a href="buzon.php" class="<?= $seccion === 'buzon' ? 'activo' : '' ?>" <?= $seccion === 'buzon' ? 'aria-current="page"' : '' ?>><?= self::icono('correo') ?>Buzón<?php if ($sinLeer > 0): ?> <span class="menu-numero"><?= $sinLeer > 99 ? '99+' : $sinLeer ?><span class="oculto"> sin leer</span></span><?php endif; ?></a>
                 <?php endif; ?>
             <?php else: ?>

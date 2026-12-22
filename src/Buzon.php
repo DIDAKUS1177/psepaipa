@@ -1,7 +1,8 @@
 <?php
 /**
- * Buzón del ciudadano: un mensaje por cada determinación publicada y cada
- * mandamiento de pago generado en Gestión Predial sobre sus predios.
+ * Buzón del ciudadano: un mensaje por cada determinación y cada mandamiento
+ * de pago publicados en Gestión Predial sobre sus predios (el mandamiento,
+ * cuando ya tiene su certificado de publicación).
  *
  * Los mensajes NO se copian: salen en vivo de predios_pagos (Fiscalizacion).
  * Aparecen en cuanto la Alcaldía publica, y si devuelve el predio de etapa
@@ -42,22 +43,28 @@ final class Buzon
         return Db::valor("SELECT OBJECT_ID('pse_buzon', 'U')") !== null;
     }
 
-    /** Publicaciones desde la fecha, como tabla. $donde agrega condición sobre pp; va dos veces, con sus parámetros. */
-    private static function publicaciones(string $donde = ''): string
+    /**
+     * Publicaciones desde la fecha, como tabla. $donde agrega condición sobre pp; va dos veces, con sus parámetros.
+     * $soloM va solo en los mandamientos: los que ya tienen certificado (sin él salen todos los generados).
+     */
+    private static function publicaciones(string $donde = '', string $soloM = ''): string
     {
         $una = fn(string $tipo, string $fecha, string $cond): string =>
             "SELECT pp.id, pp.id_predio, pp.ultimo_anio AS anio, pp.factura_pago AS factura, '$tipo' AS tipo, CONVERT(varchar(10), $fecha, 23) AS publicado
                FROM predios_pagos pp WHERE $cond AND $fecha >= ? $donde";
         return '(' . $una('D', 'pp.fecha_asignacion_constancia_moroso', Fiscalizacion::DETERMINACION)
-            . ' UNION ALL ' . $una('M', 'pp.fecha_asignacion_mandamiento_moroso', Fiscalizacion::MANDAMIENTO) . ')';
+            . ' UNION ALL ' . $una('M', 'pp.fecha_asignacion_mandamiento_moroso', Fiscalizacion::MANDAMIENTO) . $soloM . ')';
     }
 
     /** FROM con los mensajes de una persona (m, p, b) y sus parámetros. */
     private static function deLaPersona(string $doc): array
     {
         $uno = [self::desde() . 'T00:00:00', $doc, $doc];
+        $suyos = 'AND pp.id_predio IN (' . Predios::IDS_DEL_DOCUMENTO . ')';
+        $conCertificado = Fiscalizacion::publicados('FROM predios_pagos pp JOIN predios p ON p.id = pp.id_predio AND p.estado = 1
+             WHERE ' . Fiscalizacion::MANDAMIENTO . ' AND pp.fecha_asignacion_mandamiento_moroso >= ? ' . $suyos, $uno);
         return [
-            'FROM ' . self::publicaciones('AND pp.id_predio IN (' . Predios::IDS_DEL_DOCUMENTO . ')') . ' m
+            'FROM ' . self::publicaciones($suyos, Fiscalizacion::enIds($conCertificado)) . ' m
                JOIN predios p ON p.id = m.id_predio AND p.estado = 1
                LEFT JOIN pse_buzon b ON b.documento = ? AND b.id_predio_pago = m.id AND b.tipo = m.tipo AND b.publicado = m.publicado',
             array_merge($uno, $uno, [$doc]),
@@ -214,6 +221,7 @@ final class Buzon
                JOIN propietarios pr ON pr.id = prp.id_propietario
               ORDER BY m.publicado, m.id');
         $st->execute([$desde, $desde]);
+        $conCertificado = []; // se mira una vez por mandamiento, y solo los de quien tiene cuenta
         while (($f = $st->fetch()) !== false) {
             $identificacion = trim((string) $f['identificacion']);
             $posibles = [Fiscalizacion::documentoValido($identificacion)];
@@ -226,6 +234,12 @@ final class Buzon
                 }
                 $clave = $f['id'] . $f['tipo'] . $f['publicado'];
                 if (!isset($hechos[$doc . '|' . $clave])) {
+                    if ($f['tipo'] === 'M') {
+                        $conCertificado[$f['id']] ??= (bool) Fiscalizacion::publicados('FROM predios_pagos pp JOIN predios p ON p.id = pp.id_predio WHERE pp.id = ?', [(int) $f['id']]);
+                        if (!$conCertificado[$f['id']]) {
+                            continue;
+                        }
+                    }
                     $salida[$doc]['usuario'] = $usuarios[$doc];
                     $salida[$doc]['mensajes'][$clave] = ['id' => (int) $f['id'], 'tipo' => $f['tipo'], 'publicado' => $f['publicado']];
                 }
@@ -243,7 +257,8 @@ final class Buzon
 
     /**
      * Asunto, texto y HTML del correo. Sin valores, direcciones ni referencias: el correo puede ser viejo o
-     * de otra persona. No menciona la contraseña: la primera versión, que sí lo hacía, llegó a Spam (2026-12-22).
+     * de otra persona. Tampoco menciona la contraseña. (Las muestras del 2026-12-22 llegaron a Spam con y sin esa
+     * línea: no era el texto.)
      */
     public static function redactar(string $nombre, int $determinaciones, int $mandamientos): array
     {

@@ -35,7 +35,7 @@ $enviados = 0;
 foreach ((array) config('buzon.correo_prueba', []) as $documento) {
     $doc = Fiscalizacion::documentoValido((string) $documento);
     echo 'Publicaciones en su buzón desde ' . Buzon::desde() . ': ' . Buzon::listar($doc)['total'] . '; determinaciones: '
-        . Fiscalizacion::listar($doc, 'determinacion')['total'] . '; mandamientos: ' . Fiscalizacion::listar($doc, 'mandamiento')['total'] . "\n";
+        . count(Fiscalizacion::listar($doc, 'determinacion')) . '; mandamientos: ' . count(Fiscalizacion::listar($doc, 'mandamiento')) . "\n";
     $cuentas = array_filter(
         Db::filas("SELECT documento, nombres, correo_electronico FROM usuarios_pse WHERE UPPER(LTRIM(RTRIM(estado))) = 'A' ORDER BY id"),
         fn($u) => Fiscalizacion::documentoValido((string) $u['documento']) === $doc

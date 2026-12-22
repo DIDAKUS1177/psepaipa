@@ -11,20 +11,22 @@
  * (business/class.enlacePublico.php), que se pide en el momento de abrir
  * porque vence. Nada de esto se copia ni se modifica allá.
  *
- * Se prende con 'gestion_predial' en la configuración; sin ella no hay menú
- * ni páginas (hoy solo Paipa tiene Gestión Predial).
+ * Se ven dentro de cada predio (predio.php) y en el buzón, no en el menú
+ * (Secretaría de Hacienda, 2026-12-22). Se prende con 'gestion_predial' en la
+ * configuración (hoy solo Paipa tiene Gestión Predial).
  */
 
 declare(strict_types=1);
 
 final class Fiscalizacion
 {
-    const POR_PAGINA = 50;
-
     /** Publicada: con fecha de publicación y de constancia, y sin auto de archivo (6). */
     const DETERMINACION = 'pp.estado_moroso >= 1 AND pp.estado_moroso <> 6
                 AND pp.fecha_asignacion_publicacion_moroso IS NOT NULL AND pp.fecha_asignacion_constancia_moroso IS NOT NULL';
-    /** Mandamiento generado: etapa 5 con su fecha. */
+    /**
+     * Mandamiento generado: etapa 5 con su fecha. Que esté generado no basta: solo se muestra cuando ya tiene su
+     * certificado de publicación (Secretaría de Hacienda, 2026-12-22); eso lo mira publicados().
+     */
     const MANDAMIENTO = 'pp.estado_moroso = 5 AND pp.fecha_asignacion_mandamiento_moroso IS NOT NULL';
 
     /** Letra de cada documento en Gestión Predial => [condición, nombre]. */
@@ -56,57 +58,52 @@ final class Fiscalizacion
     }
 
     /**
-     * Una página de documentos. $tipo: 'determinacion' o 'mandamiento'.
-     * Devuelve ['filas' => [...], 'total' => n, 'vigencias' => [año => cuántas]].
+     * De los periodos que salen de $de ("FROM predios_pagos pp JOIN predios p ... WHERE ..."), los ids que ya tienen
+     * el certificado de publicación del mandamiento. Eso no está en la base: se sabe por el archivo.
+     * Si no se ve la carpeta, ninguno: nunca se muestra uno sin poder comprobar que ya se publicó.
      */
-    public static function listar(string $documento, string $tipo, int $vigencia = 0, string $buscar = '', int $pagina = 1): array
+    public static function publicados(string $de, array $params): array
+    {
+        $filas = Db::filas(
+            "SELECT x.*, pro.identificacion FROM (SELECT pp.id, pp.id_predio, pp.factura_pago AS factura, p.codigo_predio $de) x "
+            . str_replace('pp.id_predio', 'x.id_predio', self::PRINCIPAL),
+            $params
+        );
+        if ($filas && !self::carpetaVisible()) {
+            error_log('[psepaipa] no se ve la carpeta de Gestión Predial: no se muestran mandamientos');
+        }
+        return array_map('intval', array_column(array_filter($filas, fn($f) => self::existe($f, 'c') === true), 'id'));
+    }
+
+    /** Condición SQL "es uno de estos ids" (números nuestros, no texto de nadie). */
+    public static function enIds(array $ids): string
+    {
+        return $ids ? ' AND pp.id IN (' . implode(',', array_map('intval', $ids)) . ')' : ' AND 1 = 0';
+    }
+
+    /** Los documentos de esa persona, del año más nuevo al más viejo. $tipo: 'determinacion' o 'mandamiento'. Con $idPredio, solo los de ese predio. */
+    public static function listar(string $documento, string $tipo, int $idPredio = 0): array
     {
         $doc = self::documentoValido($documento);
         if ($doc === '') {
-            return ['filas' => [], 'total' => 0, 'vigencias' => []];
+            return [];
         }
         $mandamiento = $tipo === 'mandamiento';
         $de = 'FROM predios_pagos pp JOIN predios p ON p.id = pp.id_predio AND p.estado = 1
-              WHERE pp.id_predio IN (' . Predios::IDS_DEL_DOCUMENTO . ') AND ' . ($mandamiento ? self::MANDAMIENTO : self::DETERMINACION);
-
-        $vigencias = [];
-        foreach (Db::filas("SELECT pp.ultimo_anio AS anio, COUNT(*) AS n $de GROUP BY pp.ultimo_anio ORDER BY pp.ultimo_anio DESC", [$doc, $doc]) as $v) {
-            $vigencias[(int) $v['anio']] = (int) $v['n'];
+              WHERE pp.id_predio IN (' . Predios::IDS_DEL_DOCUMENTO . ') AND ' . ($mandamiento ? self::MANDAMIENTO : self::DETERMINACION)
+            . ($idPredio > 0 ? " AND pp.id_predio = $idPredio" : '');
+        if ($mandamiento) {
+            if (!self::carpetaVisible()) {
+                throw new RuntimeException('no se ve la carpeta de Gestión Predial');
+            }
+            $de .= self::enIds(self::publicados($de, [$doc, $doc]));
         }
-
-        $filtro = '';
-        $params = [$doc, $doc];
-        if ($vigencia > 0) {
-            $filtro .= ' AND pp.ultimo_anio = ?';
-            $params[] = $vigencia;
-        }
-        // Una referencia escrita con guiones, puntos o espacios se busca solo por sus números
-        // (con 8 o más: "25-14" es parte de una dirección).
-        $numeros = (string) preg_replace('/[\s.\-]/', '', $buscar);
-        if (strlen($numeros) >= 8 && ctype_digit($numeros)) {
-            $buscar = $numeros;
-        }
-        if ($buscar !== '') {
-            $filtro .= " AND (p.codigo_predio LIKE ? ESCAPE '!' OR p.codigo_predio_anterior LIKE ? ESCAPE '!' OR p.direccion LIKE ? ESCAPE '!' OR pp.factura_pago LIKE ? ESCAPE '!')";
-            $como = '%' . str_replace(['!', '%', '_', '['], ['!!', '!%', '!_', '!['], $buscar) . '%';
-            array_push($params, $como, $como, $como, $como);
-        }
-        $total = $filtro === '' ? array_sum($vigencias) : (int) Db::valor("SELECT COUNT(*) $de $filtro", $params);
-
-        $fecha1 = $mandamiento ? 'pp.fecha_asignacion_mandamiento_moroso' : 'pp.fecha_asignacion_publicacion_moroso';
-        $fecha2 = $mandamiento ? 'pp.fecha_asignacion_mandamiento_moroso' : 'pp.fecha_asignacion_constancia_moroso';
-        $desde = (max(1, $pagina) - 1) * self::POR_PAGINA;
-        $filas = Db::filas(
-            "SELECT x.*, pro.identificacion
-               FROM (SELECT pp.id, pp.id_predio, pp.ultimo_anio AS anio, pp.factura_pago AS factura, p.codigo_predio, p.direccion,
-                            CONVERT(varchar(10), $fecha1, 23) AS fecha1, CONVERT(varchar(10), $fecha2, 23) AS fecha2
-                       $de $filtro
-                      ORDER BY pp.ultimo_anio DESC, p.codigo_predio, pp.id OFFSET $desde ROWS FETCH NEXT " . self::POR_PAGINA . " ROWS ONLY) x
-               " . str_replace('pp.id_predio', 'x.id_predio', self::PRINCIPAL) . '
-              ORDER BY x.anio DESC, x.codigo_predio, x.id',
-            $params
+        $fecha = $mandamiento ? 'pp.fecha_asignacion_mandamiento_moroso' : 'pp.fecha_asignacion_constancia_moroso';
+        return Db::filas(
+            "SELECT pp.id, pp.ultimo_anio AS anio, pp.factura_pago AS factura, CONVERT(varchar(10), $fecha, 23) AS fecha
+               $de ORDER BY pp.ultimo_anio DESC, pp.id",
+            [$doc, $doc]
         );
-        return ['filas' => $filas, 'total' => $total, 'vigencias' => $vigencias];
     }
 
     /**
@@ -119,12 +116,22 @@ final class Fiscalizacion
         if ($doc === '' || !isset(self::DOCUMENTOS[$letra])) {
             return null;
         }
-        return Db::fila(
+        $periodo = Db::fila(
             'SELECT pp.id, pp.id_predio, pp.ultimo_anio AS anio, pp.factura_pago AS factura, p.codigo_predio, pro.identificacion
                FROM predios_pagos pp JOIN predios p ON p.id = pp.id_predio AND p.estado = 1 ' . self::PRINCIPAL . '
               WHERE pp.id = ? AND pp.id_predio IN (' . Predios::IDS_DEL_DOCUMENTO . ') AND ' . self::DOCUMENTOS[$letra][0],
             [$id, $doc, $doc]
         );
+        // Un mandamiento sin publicar no se abre, ni se dice que existe, aunque alguien escriba la dirección.
+        return $periodo !== null && in_array($letra, ['m', 'c'], true) && self::existe($periodo, 'c') !== true ? null : $periodo;
+    }
+
+    /** ¿Este proceso ve la carpeta con los documentos? (se mira una vez por página). */
+    public static function carpetaVisible(): bool
+    {
+        static $vista = [];
+        $carpeta = self::carpeta();
+        return $vista[$carpeta] ??= $carpeta !== '' && @is_dir($carpeta . '/PROCESO_FISCALIZACION');
     }
 
     /**
@@ -134,7 +141,7 @@ final class Fiscalizacion
     public static function existe(array $periodo, string $letra): ?bool
     {
         $raiz = self::carpeta() . '/PROCESO_FISCALIZACION';
-        if (self::carpeta() === '' || !@is_dir($raiz)) {
+        if (!self::carpetaVisible()) {
             return null;
         }
         $limpio = fn($t): string => (string) preg_replace('/[^A-Za-z0-9_\-]/', '_', trim((string) $t));
@@ -169,6 +176,9 @@ final class Fiscalizacion
         }
         if (!@is_file(self::carpeta() . '/business/class.enlacePublico.php')) {
             return 'no se ve class.enlacePublico.php en la carpeta de Gestión Predial';
+        }
+        if (!self::carpetaVisible()) {
+            return 'no se ve la carpeta PROCESO_FISCALIZACION de Gestión Predial';
         }
         // Sin poder LEER la clave no se pide el enlace: la clase de allá, si no la encuentra, crea otra.
         // Se abre de verdad (sin leerla): en Windows is_readable no siempre dice la verdad.
