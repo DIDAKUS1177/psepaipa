@@ -3,7 +3,9 @@
  * Correo de MUESTRA del buzón, para ver cómo llega el aviso sin esperar a que
  * la Alcaldía publique algo. Solo con 'buzon.correo' = 'prueba', solo a la
  * cuenta de un documento de 'buzon.correo_prueba' y solo si el correo que se
- * escribe es el de esa cuenta. No anota nada en pse_buzon.
+ * escribe es el de esa cuenta. No anota nada en pse_buzon. Sale igual al aviso
+ * real, con una línea al final que dice que es una muestra: así se ve si el correo
+ * de verdad llega a Recibidos o a Spam.
  *
  *   php herramientas/muestra-buzon.php <correo>            dice si coincide; no manda
  *   php herramientas/muestra-buzon.php <correo> --enviar   manda la muestra
@@ -46,9 +48,9 @@ foreach ((array) config('buzon.correo_prueba', []) as $documento) {
         if ($letras !== 0 || !$enviar || $enviados > 0) {
             continue;
         }
-        [$asunto, $texto] = Buzon::redactar((string) $u['nombres'], 1, 1);
-        Correo::enviar($suyo, (string) $u['nombres'], 'PRUEBA: ' . $asunto,
-            "ESTE ES UN CORREO DE PRUEBA: los documentos que menciona no existen. Así llega el aviso:\n\n----------\n\n" . $texto);
+        [$asunto, $texto, $html] = Buzon::redactar((string) $u['nombres'], 1, 1);
+        $aviso = 'Muestra del formato: los documentos mencionados son de ejemplo.';
+        Correo::enviar($suyo, (string) $u['nombres'], $asunto, $texto . "\n$aviso\n", $html . "<p>$aviso</p>\n");
         $enviados++;
         echo "Muestra enviada.\n";
     }

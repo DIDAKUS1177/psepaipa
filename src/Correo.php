@@ -1,8 +1,8 @@
 <?php
 /**
- * Envío de correo del portal (recuperar la contraseña). Cliente SMTP mínimo:
- * texto en UTF-8, una sola parte, con STARTTLS (587) o SSL directo (465) y
- * AUTH LOGIN. Sin dependencias: no se trajo PHPMailer para un solo correo.
+ * Envío de correo del portal (recuperar la contraseña, avisos del buzón). Cliente
+ * SMTP mínimo: texto en UTF-8 y, si se pide, también en HTML, con STARTTLS (587) o
+ * SSL directo (465) y AUTH LOGIN. Sin dependencias: no se trajo PHPMailer.
  *
  * De dónde salen los datos del servidor (en este orden):
  *   1. config.local.php, 'correo' => ['host','puerto','usuario','clave',
@@ -157,11 +157,12 @@ final class Correo
     }
 
     /**
-     * Envía un correo de texto. Lanza RuntimeException si no se pudo entregar al
+     * Envía un correo de texto; con $html va en las dos formas (multipart/alternative),
+     * como los códigos de firma de ICA. Lanza RuntimeException si no se pudo entregar al
      * servidor, o CorreoIncierto si el mensaje completo salió y no hubo respuesta
      * (puede haberse entregado: quien llama no debe darlo por no enviado).
      */
-    public static function enviar(string $para, string $nombre, string $asunto, string $texto): void
+    public static function enviar(string $para, string $nombre, string $asunto, string $texto, string $html = ''): void
     {
         $c = self::configuracion();
         if ($c === null) {
@@ -189,12 +190,25 @@ final class Correo
                 'From: ' . self::cabecera($c['nombre']) . ' <' . $c['remitente'] . '>',
                 'To: ' . self::cabecera($nombre) . ' <' . $para . '>',
                 'Subject: ' . self::cabecera($asunto),
-                'Message-ID: <' . bin2hex(random_bytes(12)) . '@' . $c['host'] . '>',
+                'Message-ID: <' . bin2hex(random_bytes(12)) . '@' . (self::dominio() ?: $c['host']) . '>',
                 'MIME-Version: 1.0',
-                'Content-Type: text/plain; charset=UTF-8',
-                'Content-Transfer-Encoding: base64',
             ];
-            $cuerpo = chunk_split(base64_encode($texto), 76, "\r\n");
+            if ($html === '') {
+                $cabeceras[] = 'Content-Type: text/plain; charset=UTF-8';
+                $cabeceras[] = 'Content-Transfer-Encoding: base64';
+                $cuerpo = chunk_split(base64_encode($texto), 76, "\r\n");
+            } else {
+                $marca = 'b1_' . bin2hex(random_bytes(12));
+                $cabeceras[] = 'Content-Type: multipart/alternative; boundary="' . $marca . '"';
+                $cuerpo = '';
+                foreach (['plain' => $texto, 'html' => $html] as $tipo => $parte) {
+                    $parte = quoted_printable_encode(preg_replace('/\r\n|\r|\n/', "\r\n", $parte));
+                    // En SMTP una línea que empieza con punto lleva otro delante.
+                    $cuerpo .= "--$marca\r\nContent-Type: text/$tipo; charset=UTF-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n"
+                        . preg_replace('/^\./m', '..', $parte) . "\r\n\r\n";
+                }
+                $cuerpo .= "--$marca--\r\n";
+            }
             try {
                 self::decir($f, implode("\r\n", $cabeceras) . "\r\n\r\n" . $cuerpo . "\r\n.", [250]);
             } catch (CorreoSinRespuesta $e) {
@@ -224,7 +238,7 @@ final class Correo
         stream_set_timeout($f, 10);
         try {
             self::esperar($f, [220]);
-            $yo = 'predial';
+            $yo = self::dominio() ?: 'predial';
             self::decir($f, "EHLO $yo", [250]);
             if ($c['seguridad'] === 'tls') {
                 self::decir($f, 'STARTTLS', [220]);
@@ -245,11 +259,28 @@ final class Correo
         return $f;
     }
 
-    /** Texto de una cabecera con tildes: =?UTF-8?B?...?= (sin saltos de línea). */
+    /** El dominio del portal ('url_publica'), para presentarse ante el servidor de correo; vacío si no está. */
+    private static function dominio(): string
+    {
+        $d = (string) parse_url((string) config('url_publica', ''), PHP_URL_HOST);
+        return preg_match('/^[a-z0-9.-]+$/i', $d) ? $d : '';
+    }
+
+    /** Texto de una cabecera con tildes: =?UTF-8?B?...?= (los saltos de línea que traiga se quitan). */
     private static function cabecera(string $t): string
     {
         $t = trim(preg_replace('/[\r\n]+/', ' ', $t) ?? '');
-        return $t === '' ? '' : '=?UTF-8?B?' . base64_encode($t) . '?=';
+        // Cada trozo codificado admite 75 letras como mucho: los textos largos van en varios.
+        $trozos = [];
+        while ($t !== '') {
+            $x = mb_strcut($t, 0, 45, 'UTF-8'); // no parte una letra con tilde
+            if ($x === '') {
+                break;
+            }
+            $trozos[] = '=?UTF-8?B?' . base64_encode($x) . '?=';
+            $t = substr($t, strlen($x));
+        }
+        return implode("\r\n ", $trozos);
     }
 
     private static function decir($f, string $linea, array $esperados): void

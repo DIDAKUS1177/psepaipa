@@ -241,25 +241,36 @@ final class Buzon
         return (bool) filter_var(trim((string) $usuario['correo_electronico']), FILTER_VALIDATE_EMAIL);
     }
 
-    /** Asunto y texto del correo. Sin valores, direcciones ni referencias: el correo puede ser viejo o de otra persona. */
+    /**
+     * Asunto, texto y HTML del correo. Sin valores, direcciones ni referencias: el correo puede ser viejo o
+     * de otra persona. No menciona la contraseña: la primera versión, que sí lo hacía, llegó a Spam (2026-12-22).
+     */
     public static function redactar(string $nombre, int $determinaciones, int $mandamientos): array
     {
         $ciudad = (string) config('municipio.ciudad', '');
+        $nombre = mb_convert_case(mb_strtolower(trim($nombre)), MB_CASE_TITLE);
         $lineas = [];
         if ($determinaciones > 0) {
-            $lineas[] = '- ' . ($determinaciones === 1 ? '1 determinación del impuesto predial (factura)' : $determinaciones . ' determinaciones del impuesto predial (facturas)');
+            $lineas[] = $determinaciones === 1 ? '1 determinación del impuesto predial (factura)' : $determinaciones . ' determinaciones del impuesto predial (facturas)';
         }
         if ($mandamientos > 0) {
-            $lineas[] = '- ' . ($mandamientos === 1 ? '1 mandamiento de pago' : $mandamientos . ' mandamientos de pago');
+            $lineas[] = $mandamientos === 1 ? '1 mandamiento de pago' : $mandamientos . ' mandamientos de pago';
         }
         $contacto = (string) config('municipio.correo', '');
-        $texto = 'Hola, ' . mb_convert_case(mb_strtolower(trim($nombre)), MB_CASE_TITLE) . ":\n\n"
-            . "La Alcaldía de $ciudad publicó documentos de predios que están a tu nombre:\n\n" . implode("\n", $lineas) . "\n\n"
-            . 'Para verlos entra a ' . urlPublica() . " con tu documento y tu contraseña, y abre la opción Buzón.\n\n"
-            . 'Este correo es solo un aviso: no reemplaza la notificación oficial.'
-            . ($contacto !== '' ? " Si tienes dudas, escribe a $contacto." : '') . "\n\n"
-            . "Alcaldía de $ciudad\n" . config('municipio.secretaria', '') . "\n";
-        return ["Tienes documentos nuevos del Impuesto Predial en $ciudad", $texto];
+        $que = "La Alcaldía de $ciudad publicó documentos de predios que están a tu nombre:";
+        $donde = 'Puedes consultarlos en la opción Buzón del portal del Impuesto Predial: ' . urlPublica();
+        $nota = 'Este correo es solo un aviso y no reemplaza la notificación oficial.' . ($contacto !== '' ? " Si tienes dudas, escribe a $contacto." : '');
+        $firma = "Alcaldía de $ciudad" . ((string) config('municipio.secretaria', '') !== '' ? ' · ' . config('municipio.secretaria') : '');
+        $texto = "Impuesto Predial - Alcaldía de $ciudad\n\nHola $nombre,\n\n$que\n\n- " . implode("\n- ", $lineas) . "\n\n$donde\n\n$nota\n\n$firma\n";
+        $html = '<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;">' . "\n"
+            . '<h3 style="color:#17756f;">Impuesto Predial - Alcaldía de ' . e($ciudad) . "</h3>\n"
+            . '<p>Hola <strong>' . e($nombre) . "</strong>,</p>\n<p>" . e($que) . "</p>\n"
+            . '<div style="padding:14px 18px;background:#f1f3f4;border-radius:8px;margin:20px 0;font-weight:bold;line-height:1.7;">'
+            . implode('<br>', array_map('e', $lineas)) . "</div>\n"
+            . '<p>' . e($donde) . "</p>\n"
+            . '<p style="color:#666;font-size:13px;">' . e($nota) . "</p>\n<hr>\n"
+            . '<p style="color:#666;font-size:12px;">' . e($firma) . "</p>\n</div>\n";
+        return ["Documentos del Impuesto Predial - Alcaldía de $ciudad", $texto, $html];
     }
 
     /**
@@ -296,13 +307,13 @@ final class Buzon
                 continue;
             }
             $tipos = array_count_values(array_column($x['mensajes'], 'tipo'));
-            [$asunto, $texto] = self::redactar((string) $x['usuario']['nombres'], $tipos['D'] ?? 0, $tipos['M'] ?? 0);
+            [$asunto, $texto, $html] = self::redactar((string) $x['usuario']['nombres'], $tipos['D'] ?? 0, $tipos['M'] ?? 0);
             if (!self::anotarCorreo($doc, $x['mensajes'], 'enviando')) {
                 continue; // otro proceso ya lo tomó
             }
             $cupo--;
             try {
-                Correo::enviar(trim((string) $x['usuario']['correo_electronico']), (string) $x['usuario']['nombres'], $asunto, $texto);
+                Correo::enviar(trim((string) $x['usuario']['correo_electronico']), (string) $x['usuario']['nombres'], $asunto, $texto, $html);
                 $estado = 'enviado';
                 $r['enviados']++;
             } catch (CorreoRechazado $t) {
