@@ -343,7 +343,8 @@ existe: ni botón, ni proveedor 7 en las consultas (Paipa queda igual).
 ## Excel, Determinación, Mandamiento de pago y Buzón (2026-12-22)
 
 Pedido de Paipa. Cada módulo existe solo si su clave está en la configuración (`config.example.php`): sin ellas los demás
-municipios quedan iguales. `verificar.php modulos` comprueba todo sin escribir.
+municipios quedan iguales. `verificar.php modulos` comprueba todo sin escribir y `contar-documentos.php` dice cuántos documentos
+tienen su archivo (solo cantidades). En Paipa desde el 2026-12-22, con los correos apagados.
 
 - **Excel de Mis predios** (`excel_predios`; `src/ExcelPredios.php`, `public/excel-predios.php`, `src/XlsxSimple.php` copiado del
   back-office): baja los predios que se ven con el filtro. El valor de hoy es el cálculo oficial, unos 0,4 s por predio, así que el
