@@ -26,8 +26,11 @@ final class Fiscalizacion
     /**
      * Mandamiento generado: etapa 5 con su fecha. Que esté generado no basta: solo se muestra cuando ya tiene su
      * certificado de publicación (Secretaría de Hacienda, 2026-12-22); eso lo mira publicados().
+     * Los de la vigencia 2025 no se muestran aunque tengan certificado: no han sido notificados y esos certificados se
+     * cargaron por error (Secretaría, 2026-12-23). Cuando la Alcaldía confirme que ya los notificó, se quita el año de aquí.
+     * Las determinaciones de 2025 sí se muestran: esas ya fueron notificadas.
      */
-    const MANDAMIENTO = 'pp.estado_moroso = 5 AND pp.fecha_asignacion_mandamiento_moroso IS NOT NULL';
+    const MANDAMIENTO = 'pp.estado_moroso = 5 AND pp.fecha_asignacion_mandamiento_moroso IS NOT NULL AND pp.ultimo_anio <> 2025';
 
     /** Letra de cada documento en Gestión Predial => [condición, nombre]. */
     const DOCUMENTOS = [

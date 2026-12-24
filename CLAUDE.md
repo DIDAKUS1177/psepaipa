@@ -357,6 +357,8 @@ tienen su archivo (solo cantidades). En Paipa desde el 2026-12-22, con los corre
   clave) y se piden al hacer clic porque vencen. El mandamiento es un Word. Si cambian allá las reglas o las rutas, se cambian aquí.
   **Un mandamiento solo se muestra si ya tiene su certificado de publicación** (Secretaría, 2026-12-22): eso no está en la base, se
   sabe por el archivo `CPM_...pdf` (`Fiscalizacion::publicados`). Vale para el predio, el buzón, los correos y abrir el Word.
+  **Los de la vigencia 2025 no se muestran ni con certificado** (Secretaría, 2026-12-23: no han sido notificados); la condición está
+  en `Fiscalizacion::MANDAMIENTO`. Las determinaciones de 2025 sí se muestran.
   Van solo dentro de cada predio, para su propietario: en el menú de arriba queda únicamente el Buzón (Diego, 2026-12-22; se quitó
   la página `fiscalizacion.php` con sus filtros).
 - **Buzón** (`buzon`; `src/Buzon.php`, `buzon.php`): los mensajes salen en vivo de esas fechas, no se copian; `pse_buzon`
@@ -373,4 +375,4 @@ tienen su archivo (solo cantidades). En Paipa desde el 2026-12-22, con los corre
 - `Predios::ES_DEL_DOCUMENTO` / `IDS_DEL_DOCUMENTO`: la comparación de documento, en un solo sitio. Un documento de solo ceros
   ("sin cédula") no es de nadie (`Predios::documentoValido`).
 - **Pruebas** (`pruebas/datos/`, base aparte `predial_prueba_buzon` que crea `preparar_base_buzon.php`; se enciende con
-  `var/buzon.txt`): `probar_buzon.php` (57), `probar_excel_tope.php` (6), `probar_web_buzon.py` (17), `probar_web_excel.py` (13), `medir_buzon.php`.
+  `var/buzon.txt`): `probar_buzon.php` (59), `probar_excel_tope.php` (6), `probar_web_buzon.py` (17), `probar_web_excel.py` (13), `medir_buzon.php`.
